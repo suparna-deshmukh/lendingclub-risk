@@ -8,8 +8,8 @@ SQL-first analysis of the LendingClub loan book (2007 – Q4 2018): SQL EDA on *
 ## Headline results
 
 - Five risk profiles spanning realized default rates of **15.4 % → 26.7 %** (`outputs/segment_profiles.csv`).
-- Logistic-regression default model: **ROC-AUC 0.725** on the held-out 20 % test set (19,997 loans) — the 0.50 random baseline is the floor, bureau-heavy industry models sit at 0.75–0.85, and this uses application-time features only.
-- At its operating threshold (0.63, the precision–recall break-even point where precision ≈ recall ≈ 41 %) the model **identifies ~42 % of actual defaults across the five risk segments** — mean per-segment recall 42.2 %, from 24 % in the safest segment to 57 % in the riskiest — flagging 20 % of the book for review (`outputs/per_segment_metrics.csv`, `outputs/model_summary.json`).
+- Logistic-regression default model: **ROC-AUC 0.729** on the held-out 20 % test set (19,997 loans) — the 0.50 random baseline is the floor, bureau-heavy industry models sit at 0.75–0.85, and this uses application-time features only.
+- At its operating threshold (0.64, the precision–recall break-even point where precision ≈ recall ≈ 42 %) the model **identifies ~42 % of actual defaults across the five risk segments** — mean per-segment recall 43.0 %, from 25 % in the safest segment to 57 % in the riskiest — flagging 20 % of the book for review (`outputs/per_segment_metrics.csv`, `outputs/model_summary.json`).
 
 ## The question
 
@@ -26,7 +26,7 @@ flowchart TD
     DB[("data/loans_100k.parquet + data/lc.duckdb<br/>(sample loaded for direct SQL)")]
     EDA["02_eda.py — 10 SQL queries on DuckDB:<br/>default rate overall / by grade / home ownership / employment length /<br/>utilization / inquiries / income decile, interest by grade,<br/>DTI defaulters vs non-defaulters, amount by purpose"]
     SEG["03_segmentation.py — R/F/M features via SQL -> standardize -><br/>K-Means k=5 -> segments labelled by realized default rate"]
-    MODEL["04_model.py — feature engineering (affordability ratios, 35-level<br/>sub-grade, bureau history, missingness flags) -> Pipeline: scaler + one-hot +<br/>logistic regression; 80/20 split; ROC-AUC, PR-AUC, confusion matrix, curves;<br/>max-F1 operating point; PER-SEGMENT AUC + default-identification"]
+    MODEL["04_model.py — feature engineering (affordability ratios, 35-level<br/>sub-grade, bureau history, missingness flags, application context) -> Pipeline: scaler + one-hot +<br/>logistic regression (C chosen by train CV); 80/20 split; ROC-AUC, PR-AUC,<br/>confusion matrix, curves; P-R break-even operating point; PER-SEGMENT AUC + default-identification"]
     OUT[("outputs/ — eda/ (10 CSVs + charts), figures/ (5 eval charts),<br/>segment_profiles.csv, per_segment_metrics.csv, model_summary.json")]
     PKL["models/logreg.pkl — saved model"]
 

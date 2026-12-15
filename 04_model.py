@@ -106,6 +106,12 @@ assert np.isclose(R_rebuilt.values, seg["R"].values, atol=1e-6).all(), \
     "row alignment check failed — rebuild loans_segmented.parquet"
 df[SEGMENT] = seg["segment"].values
 
+# --- Application context (known at approval time)
+for col in ["initial_list_status", "application_type", "pymnt_plan",
+            "disbursement_method"]:
+    df[col] = df[col].astype(str)
+df["issue_q"] = pd.to_datetime(df["issue_d"], errors="coerce").dt.to_period("Q").astype(str)
+
 # --- Ordinal encodings of the credit score fields
 GRADE_MAP = {g: i for i, g in enumerate("ABCDEFG")}
 SUB_MAP   = {f"{g}{j}": i * 5 + (j - 1) for i, g in enumerate("ABCDEFG") for j in range(1, 6)}
@@ -161,7 +167,8 @@ NUM_COLS = [c for c in NUM_COLS if c in df.columns and df[c].notna().mean() > 0.
 
 CAT_COLS = [
     "home_ownership", "verification_status", "purpose", "term", "addr_state",
-    "industry_top",
+    "industry_top", "initial_list_status", "application_type", "pymnt_plan",
+    "disbursement_method", "issue_q",
 ]
 
 # --- Missingness flags + imputation.
@@ -337,20 +344,9 @@ print("  Step 5/8 — Finding the operating point (max-F1 threshold)...")
 print("=" * 60)
 
 _prec, _rec, _thr = precision_recall_curve(y_test_arr, y_pred_proba)
-_d = _prec - _rec
-_crossings = np.where(np.diff(np.sign(_d)) != 0)[0]
-opt_threshold = None
-for _i in _crossings:
-    _r0, _r1 = _rec[_i], _rec[_i + 1]
-    _p0, _p1 = _prec[_i], _prec[_i + 1]
-    if _r1 == _r0:
-        continue
-    _t = (_p0 - _p1) / (_r0 - _r1)
-    if 0 <= _t <= 1:
-        opt_threshold = float((_thr[_i] + _thr[_i + 1]) / 2)
-        break
-if opt_threshold is None:                      # degenerate fallback
-    opt_threshold = 0.5
+# break-even point = the curve point where |precision - recall| is smallest
+_idx = int(np.argmin(np.abs(_prec[1:] - _rec[1:]))) + 1
+opt_threshold = float(_thr[_idx - 1])
 
 y_pred_opt = (y_pred_proba >= opt_threshold).astype(int)
 tp = int(((y_pred_opt == 1) & (y_test_arr == 1)).sum())
