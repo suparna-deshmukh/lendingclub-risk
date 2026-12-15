@@ -25,10 +25,11 @@ warnings.filterwarnings("ignore")   # suppress minor sklearn warnings
 # CONFIGURATION
 # ============================================================
 
-DB_PATH        = "/Users/suparna_deshmukh/projects/lendingclub-risk/data/lc.duckdb"
-OUT_PARQUET    = "/Users/suparna_deshmukh/projects/lendingclub-risk/data/loans_segmented.parquet"
-OUT_PROFILES   = "/Users/suparna_deshmukh/projects/lendingclub-risk/outputs/segment_profiles.csv"
-OUT_FIGURES    = "/Users/suparna_deshmukh/projects/lendingclub-risk/outputs/figures"
+BASE_DIR       = os.path.dirname(os.path.abspath(__file__))
+DB_PATH        = os.path.join(BASE_DIR, "data", "lc.duckdb")
+OUT_PARQUET    = os.path.join(BASE_DIR, "data", "loans_segmented.parquet")
+OUT_PROFILES   = os.path.join(BASE_DIR, "outputs", "segment_profiles.csv")
+OUT_FIGURES    = os.path.join(BASE_DIR, "outputs", "figures")
 
 os.makedirs(os.path.dirname(OUT_PROFILES), exist_ok=True)
 os.makedirs(OUT_FIGURES, exist_ok=True)

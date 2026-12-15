@@ -16,17 +16,18 @@
 # These are pre-installed packages. If any are missing,
 # the error message will tell you which one to install.
 
+import os                    # for checking file paths
 import pandas as pd          # for reading and manipulating data
 import duckdb                # for creating the database
-import os                    # for checking file paths
 
 # ============================================================
 # CONFIGURATION — change these paths if needed
 # ============================================================
 
-INPUT_CSV  = "/Users/suparna_deshmukh/projects/lendingclub-risk/data/accepted_2007_to_2018Q4.csv"
-OUTPUT_PQ  = "/Users/suparna_deshmukh/projects/lendingclub-risk/data/loans_100k.parquet"
-OUTPUT_DB  = "/Users/suparna_deshmukh/projects/lendingclub-risk/data/lc.duckdb"
+BASE_DIR   = os.path.dirname(os.path.abspath(__file__))
+INPUT_CSV  = os.path.join(BASE_DIR, "data", "accepted_2007_to_2018Q4.csv")
+OUTPUT_PQ  = os.path.join(BASE_DIR, "data", "loans_100k.parquet")
+OUTPUT_DB  = os.path.join(BASE_DIR, "data", "lc.duckdb")
 
 SAMPLE_SIZE = 100_000        # total rows we want in the final sample
 CHUNK_SIZE  = 100_000        # how many rows to read at a time from the CSV

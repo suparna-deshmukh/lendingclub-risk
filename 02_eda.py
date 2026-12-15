@@ -20,9 +20,10 @@ import os
 # CONFIGURATION
 # ============================================================
 
-DB_PATH       = "/Users/suparna_deshmukh/projects/lendingclub-risk/data/lc.duckdb"
-OUTPUT_CSV    = "/Users/suparna_deshmukh/projects/lendingclub-risk/outputs/eda"
-OUTPUT_CHARTS = "/Users/suparna_deshmukh/projects/lendingclub-risk/outputs/eda/charts"
+BASE_DIR      = os.path.dirname(os.path.abspath(__file__))
+DB_PATH       = os.path.join(BASE_DIR, "data", "lc.duckdb")
+OUTPUT_CSV    = os.path.join(BASE_DIR, "outputs", "eda")
+OUTPUT_CHARTS = os.path.join(BASE_DIR, "outputs", "eda", "charts")
 
 # Create output folders if they don't exist
 os.makedirs(OUTPUT_CSV,    exist_ok=True)

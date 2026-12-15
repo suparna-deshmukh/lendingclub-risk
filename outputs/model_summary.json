@@ -1,0 +1,56 @@
+{
+  "n_features_numeric": 111,
+  "n_features_categorical": 6,
+  "n_train": 79984,
+  "n_test": 19997,
+  "test_default_rate_pct": 19.97,
+  "roc_auc": 0.7255,
+  "pr_auc": 0.3889,
+  "operating_threshold": 0.53,
+  "f1_at_operating_point": 0.445,
+  "defaults_identified_pct": 61.2,
+  "precision_at_operating_point": 34.9,
+  "loans_flagged_pct": 35.0,
+  "per_segment": [
+    {
+      "segment": 1,
+      "test_rows": 5995,
+      "actual_default_rate": 15.7,
+      "mean_pred_proba": 38.12,
+      "roc_auc": 0.7305,
+      "defaults_identified_pct": 46.5
+    },
+    {
+      "segment": 2,
+      "test_rows": 5207,
+      "actual_default_rate": 15.5,
+      "mean_pred_proba": 40.14,
+      "roc_auc": 0.7038,
+      "defaults_identified_pct": 43.7
+    },
+    {
+      "segment": 3,
+      "test_rows": 1599,
+      "actual_default_rate": 24.14,
+      "mean_pred_proba": 53.31,
+      "roc_auc": 0.6769,
+      "defaults_identified_pct": 70.2
+    },
+    {
+      "segment": 4,
+      "test_rows": 4035,
+      "actual_default_rate": 24.83,
+      "mean_pred_proba": 51.53,
+      "roc_auc": 0.721,
+      "defaults_identified_pct": 72.8
+    },
+    {
+      "segment": 5,
+      "test_rows": 3161,
+      "actual_default_rate": 27.11,
+      "mean_pred_proba": 55.59,
+      "roc_auc": 0.6916,
+      "defaults_identified_pct": 76.1
+    }
+  ]
+}
