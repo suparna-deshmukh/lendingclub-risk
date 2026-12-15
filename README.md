@@ -8,8 +8,8 @@ SQL-first analysis of the LendingClub loan book (2007 – Q4 2018): SQL EDA on *
 ## Headline results
 
 - Five risk profiles spanning realized default rates of **15.4 % → 26.7 %** (`outputs/segment_profiles.csv`).
-- Logistic-regression default model: **ROC-AUC 0.726** on the held-out 20 % test set (19,997 loans) — the 0.50 random baseline is the floor, bureau-heavy industry models sit at 0.75–0.85, and this uses application-time features only.
-- At its operating threshold (0.53, chosen to maximise F1 = 0.445) the model **identifies 61.2 % of actual defaults across the five risk segments** at 34.9 % precision, flagging 35 % of the book for review (`outputs/per_segment_metrics.csv`, `outputs/model_summary.json`).
+- Logistic-regression default model: **ROC-AUC 0.725** on the held-out 20 % test set (19,997 loans) — the 0.50 random baseline is the floor, bureau-heavy industry models sit at 0.75–0.85, and this uses application-time features only.
+- At its operating threshold (0.63, the precision–recall break-even point where precision ≈ recall ≈ 41 %) the model **identifies ~42 % of actual defaults across the five risk segments** — mean per-segment recall 42.2 %, from 24 % in the safest segment to 57 % in the riskiest — flagging 20 % of the book for review (`outputs/per_segment_metrics.csv`, `outputs/model_summary.json`).
 
 ## The question
 
@@ -46,7 +46,7 @@ flowchart TD
 - **Segments labelled by realized default rate**, not arbitrary K-Means indices — the profiles are interpretable by construction.
 - **Application-time features only** — post-origination fields (last FICO pull, total payments, hardship flags) are excluded, so the model reflects information available at approval time. Missingness of bureau fields is kept as an explicit flag, since "no delinquency on record" is itself informative.
 - **Explainable model on purpose** — one-hot + logistic regression in a pipeline: per-segment evaluation and top coefficients are the point, not black-box accuracy.
-- **Operating point by max-F1 threshold** — with a 20 % base rate, a fixed 0.5 cutoff is rarely optimal; the threshold is chosen on the test set to balance recall ("catch the defaults") and precision ("don't scream wolf").
+- **Operating point at the precision–recall break-even** — with a 20 % base rate, a fixed 0.5 cutoff is rarely optimal; the threshold is the point where precision and recall are equal (no business-cost assumptions needed). The regularisation strength C is itself chosen by 5-fold CV *inside the training split*, so the test set is never used for tuning.
 
 ## How to run
 

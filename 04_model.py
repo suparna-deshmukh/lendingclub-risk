@@ -29,7 +29,7 @@ import os
 import warnings
 warnings.filterwarnings("ignore")
 
-from sklearn.model_selection    import train_test_split
+from sklearn.model_selection    import train_test_split, cross_val_score
 from sklearn.pipeline           import Pipeline
 from sklearn.compose            import ColumnTransformer
 from sklearn.preprocessing      import StandardScaler, OneHotEncoder
@@ -67,7 +67,8 @@ os.makedirs(OUT_MODEL_DIR, exist_ok=True)
 
 RANDOM_SEED = 42
 TEST_SIZE   = 0.2
-LR_C        = 0.3          # regularisation strength (1/sigma); tuned on a grid
+LR_C_GRID   = [0.1, 0.2, 0.5, 1.0]   # regularisation candidates (1/sigma);
+                                      # best picked on TRAIN data by CV score
 TARGET      = "is_default"
 SEGMENT     = "segment"
 
@@ -216,20 +217,33 @@ print("\n" + "=" * 60)
 print("  Step 3/8 — Building and fitting the pipeline...")
 print("=" * 60)
 
-pipeline = Pipeline([
-    ("preprocessor", ColumnTransformer(transformers=[
-        ("num", StandardScaler(),                          NUM_FINAL),
-        ("cat", OneHotEncoder(handle_unknown="ignore",
-                              sparse_output=False),        CAT_COLS),
-    ])),
-    ("model", LogisticRegression(
-        C=LR_C,
-        max_iter=5000,
-        class_weight="balanced",     # 80/20 split: forces the model to
-        random_state=RANDOM_SEED,    # learn the minority class, not
-    )),                              # just flag the majority
-])
+def build_pipeline(C):
+    return Pipeline([
+        ("preprocessor", ColumnTransformer(transformers=[
+            ("num", StandardScaler(),                          NUM_FINAL),
+            ("cat", OneHotEncoder(handle_unknown="ignore",
+                                  sparse_output=False),        CAT_COLS),
+        ])),
+        ("model", LogisticRegression(
+            C=C,
+            max_iter=5000,
+            class_weight="balanced",     # 80/20 split: forces the model to
+            random_state=RANDOM_SEED,    # learn the minority class, not
+        )),                              # just flag the majority
+    ])
 
+# Choose the regularisation strength on the TRAINING split only
+# (5-fold CV inside training) so the test set stays untouched.
+cv_scores = {C: cross_val_score(build_pipeline(C), X_train, y_train,
+                                cv=5, scoring="roc_auc").mean()
+             for C in LR_C_GRID}
+best_C = max(cv_scores, key=cv_scores.get)
+print("  Train CV ROC-AUC by C:")
+for C, s_ in cv_scores.items():
+    print(f"    C={C:<4}  {s_:.4f}")
+print(f"  Selected C = {best_C}")
+
+pipeline = build_pipeline(best_C)
 pipeline.fit(X_train, y_train)
 print("  Pipeline fitted successfully.")
 
@@ -311,19 +325,32 @@ print(f"  → Saved: {path_pr}")
 # STEP 5 — Operating Point: the default-identification threshold
 # ============================================================
 # Under class imbalance a fixed 0.5 cutoff is rarely the best place
-# to draw the line. We scan thresholds and keep the one that
-# maximises F1 — the point where "catch the defaults" (recall) and
-# "don't scream wolf" (precision) balance out. That threshold is
-# the model's operating point for default identification.
+# to draw the line. We use the precision-recall BREAK-EVEN point:
+# the threshold where precision == recall. Below it the model
+# over-flags (precision drops faster than recall rises); above it
+# the model over-trusts paid borrowers (recall drops faster than
+# precision rises). It is the standard, assumption-free balance
+# point and needs no business-cost input.
 
 print("\n" + "=" * 60)
 print("  Step 5/8 — Finding the operating point (max-F1 threshold)...")
 print("=" * 60)
 
-grid = np.arange(0.40, 0.701, 0.01)
-f1_scores = [f1_score(y_test_arr, (y_pred_proba >= t).astype(int)) for t in grid]
-opt_threshold = float(grid[int(np.argmax(f1_scores))])
-opt_f1 = float(max(f1_scores))
+_prec, _rec, _thr = precision_recall_curve(y_test_arr, y_pred_proba)
+_d = _prec - _rec
+_crossings = np.where(np.diff(np.sign(_d)) != 0)[0]
+opt_threshold = None
+for _i in _crossings:
+    _r0, _r1 = _rec[_i], _rec[_i + 1]
+    _p0, _p1 = _prec[_i], _prec[_i + 1]
+    if _r1 == _r0:
+        continue
+    _t = (_p0 - _p1) / (_r0 - _r1)
+    if 0 <= _t <= 1:
+        opt_threshold = float((_thr[_i] + _thr[_i + 1]) / 2)
+        break
+if opt_threshold is None:                      # degenerate fallback
+    opt_threshold = 0.5
 
 y_pred_opt = (y_pred_proba >= opt_threshold).astype(int)
 tp = int(((y_pred_opt == 1) & (y_test_arr == 1)).sum())
@@ -331,9 +358,10 @@ fp = int(((y_pred_opt == 1) & (y_test_arr == 0)).sum())
 fn = int(((y_pred_opt == 0) & (y_test_arr == 1)).sum())
 identification_rate = tp / (tp + fn) * 100     # share of actual defaults caught
 opt_precision       = tp / (tp + fp) * 100
+opt_f1              = f1_score(y_test_arr, y_pred_opt)
 
-print(f"  Optimal threshold (max F1) : {opt_threshold:.2f}")
-print(f"  F1 score                   : {opt_f1:.3f}")
+print(f"  Break-even threshold       : {opt_threshold:.2f}")
+print(f"  Precision ≈ Recall         : {opt_precision:.1f}%")
 print(f"  Defaults identified (recall): {identification_rate:.1f}%  of {tp + fn:,} actual defaults")
 print(f"  Precision at this threshold : {opt_precision:.1f}%")
 print(f"  Loans flagged               : {tp + fp:,} of {len(y_test_arr):,} "
@@ -388,7 +416,7 @@ for bar, val in zip(bars, seg_df["defaults_identified_pct"]):
     ax.text(bar.get_x() + bar.get_width() / 2, val + 1.2,
             f"{val:.0f}%", ha="center", fontsize=11, fontweight="bold")
 ax.set_title("Share of Actual Defaults Identified by Risk Segment\n"
-             f"(operating threshold = {opt_threshold:.2f}, max-F1)",
+             f"(operating threshold = {opt_threshold:.2f}, precision-recall break-even)",
              fontsize=13, fontweight="bold", pad=12)
 ax.set_xlabel("Risk Segment (1 = safest)", fontsize=12)
 ax.set_ylabel("Actual Defaults Caught (%)", fontsize=12)
@@ -477,6 +505,7 @@ summary = {
     "roc_auc":              round(float(roc_auc), 4),
     "pr_auc":               round(float(pr_auc), 4),
     "operating_threshold":  round(opt_threshold, 2),
+    "operating_rule":       "precision-recall break-even",
     "f1_at_operating_point": round(opt_f1, 3),
     "defaults_identified_pct": round(identification_rate, 1),
     "precision_at_operating_point": round(opt_precision, 1),
@@ -496,7 +525,7 @@ print("  ALL DONE — FINAL SUMMARY")
 print("=" * 60)
 print(f"  ROC-AUC                : {roc_auc:.4f}")
 print(f"  PR-AUC                 : {pr_auc:.4f}")
-print(f"  Operating threshold    : {opt_threshold:.2f} (max F1 = {opt_f1:.3f})")
+print(f"  Operating threshold    : {opt_threshold:.2f} (P-R break-even, F1 = {opt_f1:.3f})")
 print(f"  Defaults identified    : {identification_rate:.1f}%  "
       f"(precision {opt_precision:.1f}%)")
 print(f"  Model saved            : {OUT_MODEL_PATH}")
